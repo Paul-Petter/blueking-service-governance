@@ -117,7 +117,15 @@
               :name="$t('可用环境')"
               type="normal"
             >
+              <!-- 社区版：按北极星接入点分区，同一配置只能选同一接入点下的环境 -->
+              <EnvAccessPointSelector
+                v-if="isPrivateAccessPoint"
+                v-model="formModel.scopeEnvNames"
+                :env-list="envList"
+                :restrict-access-point-id="isEditMode ? editAccessPointID : ''"
+              />
               <EnvGroupSelector
+                v-else
                 v-model="formModel.scopeEnvNames"
                 :env-list="envList"
                 :get-env-disabled-reason="getScopeEnvDisabledReason"
@@ -167,7 +175,24 @@
                   property="polarisNamespace"
                   required
                 >
+                  <Select
+                    v-if="isPrivateAccessPoint"
+                    v-model="formModel.polarisNamespace"
+                    class="w-[400px]"
+                    :disabled="isEditMode"
+                    :loading="namespacesLoading"
+                    :placeholder="$t('请选择北极星环境类型')"
+                    @change="handleNamespaceChange"
+                  >
+                    <Select.Option
+                      v-for="item in namespaces"
+                      :key="item"
+                      :id="item"
+                      :name="item"
+                    />
+                  </Select>
                   <Radio.Group
+                    v-else
                     v-model="formModel.polarisNamespace"
                     :disabled="isEditMode"
                   >
@@ -194,7 +219,7 @@
                     />
                   </Form.FormItem>
                   <Form.FormItem
-                    v-if="isImportedService"
+                    v-if="isImportedService && requirePolarisToken"
                     v-test="'polaris-config-import-token-field'"
                     class="polaris-connection-item min-w-0 flex-1 !mb-0"
                     :label="$t('北极星Token')"
@@ -403,8 +428,9 @@
                 </div>
               </Form.FormItem>
 
-              <!-- 权重因子：开启后关联环境才可配置动态权重 -->
+              <!-- 权重因子：开启后关联环境才可配置动态权重；社区版北极星不支持权重因子插件 -->
               <Form.FormItem
+                v-if="!isPrivateAccessPoint"
                 v-test="'polaris-config-auto-weight-factor-field'"
                 :label="$t('权重因子')"
               >
@@ -613,7 +639,7 @@
 <script setup lang="ts">
   import { computed, nextTick, onScopeDispose, ref, watch } from 'vue';
 
-  import { Alert, Button, Form, Input, Message, Radio, Sideslider, Switcher } from 'bkui-vue';
+  import { Alert, Button, Form, Input, Message, Radio, Select, Sideslider, Switcher } from 'bkui-vue';
   import { Copy, Share } from 'bkui-vue/lib/icon';
   import { useI18n } from 'vue-i18n';
   import { EnvOutput } from '~/@types/v1/env';
@@ -623,16 +649,19 @@
     PatchAppPolarisConfigRequest,
     PolarisConfigOutputObj,
   } from '~/@types/v1/polaris-config';
-  import { EnvvarsService, PolarisConfigService } from '~/api/modules/v1';
+  import { EnvvarsService, PolarisAccessPointsService, PolarisConfigService } from '~/api/modules/v1';
   import { WorkspaceService } from '~/api/modules/v1/workspace';
   import { BKMS_REGEX, DOC_LINKS } from '~/common/const';
   import { copyText } from '~/common/util';
+  import EnvAccessPointSelector from '~/components/env-access-point-selector.vue';
   import EnvGroupSelector from '~/components/env-group-selector.vue';
   import KeyValue from '~/components/key-value.vue';
   import { useFocusOnErrorField } from '~/composables/use-focus-on-error-field';
   import { isFederationEnv } from '~/composables/use-is-federation-env';
   import useLeaveConfirm from '~/composables/use-leave-confirm';
   import { useAppDetail } from '~/stores/app-detail';
+  import { useFrontendFeaturesStore } from '~/stores/frontend-features';
+  import { PLATFORM_ACCESS_POINT_ID, usePolarisAccessPointStore } from '~/stores/polaris-access-point';
   import { useUserStore } from '~/stores/user';
 
   import PolarisRedeployTip from './polaris-redeploy-tip.vue';
@@ -716,8 +745,102 @@
   const weightFactorDocUrl = `${window.BK_DOC_URL}${DOC_LINKS.POLARIS_DYNAMIC_WEIGHT}`;
   const instanceLifecycleDocUrl = `${window.BK_DOC_URL}${DOC_LINKS.POLARIS_INSTANCE_LIFECYCLE}`;
 
-  // 北极星环境类型选项
+  // 北极星环境类型：平台默认接入点固定四项，空间自建接入点实时读取命名空间
   const polarisEnvTypes = ['Development', 'Test', 'Pre-release', 'Production'];
+
+  const featuresStore = useFrontendFeaturesStore();
+  const polarisStore = usePolarisAccessPointStore();
+
+  // 北极星环境类型实时读取缓存：按接入点 ID 缓存，避免重复请求
+  const namespaces = ref<string[]>([]);
+  const namespacesLoading = ref(false);
+  const namespaceCache = new Map<string, string[]>();
+  let namespaceSequence = 0;
+
+  /** 可用环境所属接入点（多接入点时由选择器保证互斥，取首个已选环境） */
+  const selectedAccessPointID = computed(() => {
+    const names = new Set(formModel.value.scopeEnvNames || []);
+    const hit = props.envList.find(env => env.name && names.has(env.name));
+    return hit?.polarisAccessPointID || '';
+  });
+
+  /** 编辑已有配置时，服务注册所在的接入点 */
+  const editAccessPointID = computed(() => {
+    const names = new Set(props.editData?.scopeEnvNames || []);
+    const hit = props.envList.find(env => env.name && names.has(env.name));
+    return hit?.polarisAccessPointID || '';
+  });
+
+  /** 当前配置是否涉及空间自建的私有化北极星接入点（社区版） */
+  const isPrivateAccessPoint = computed(() => {
+    const id = isEditMode.value ? editAccessPointID.value : selectedAccessPointID.value;
+    if (!id) return featuresStore.polarisWorkspaceAccessPoint && polarisStore.hasAccessPoints;
+    return id !== PLATFORM_ACCESS_POINT_ID;
+  });
+
+  /** 需要填服务 Token 的场景：接入点开启了客户端鉴权（或无法判断时保持原行为） */
+  const requirePolarisToken = computed(() => {
+    const id = isEditMode.value ? editAccessPointID.value : selectedAccessPointID.value;
+    const accessPoint = polarisStore.accessPoints.find(item => item.id === id);
+    if (!accessPoint) return true;
+    // consoleAuth 为 false 表示服务端未开启客户端鉴权
+    return accessPoint.lastConnectivity?.consoleAuth !== false;
+  });
+
+  /** 读取当前接入点的命名空间；平台默认接入点回退固定四项 */
+  async function loadNamespaces(force = false) {
+    const accessPointID = isEditMode.value ? editAccessPointID.value : selectedAccessPointID.value;
+    if (!isPrivateAccessPoint.value || !accessPointID) {
+      namespaces.value = polarisEnvTypes;
+      return;
+    }
+    if (!force && namespaceCache.has(accessPointID)) {
+      namespaces.value = namespaceCache.get(accessPointID) || [];
+      return;
+    }
+    const workspaceID = appDetailStore.appDetail?.workspaceID;
+    if (!workspaceID) return;
+    const sequence = ++namespaceSequence;
+    namespacesLoading.value = true;
+    try {
+      const list = await PolarisAccessPointsService.listPolarisAccessPointNamespaces(
+        { accessPointID, workspaceID },
+        { interceptorErr: false },
+      );
+      if (sequence !== namespaceSequence) return;
+      const result = list || [];
+      namespaceCache.set(accessPointID, result);
+      namespaces.value = result;
+    } catch (err) {
+      console.error('读取北极星命名空间失败:', err);
+      if (sequence === namespaceSequence) namespaces.value = [];
+    } finally {
+      if (sequence === namespaceSequence) namespacesLoading.value = false;
+    }
+  }
+
+  /** 切换环境所属接入点后清空已选命名空间 */
+  function handleNamespaceChange() {
+    // 占位：命名空间由用户手动选择，无需额外处理
+  }
+
+  // 可用环境变化时重新读取对应接入点的命名空间
+  watch(
+    () => [isPrivateAccessPoint.value, selectedAccessPointID.value, isEditMode.value],
+    ([isPrivate, accessPointID], oldValue) => {
+      if (!isPrivate) {
+        namespaces.value = polarisEnvTypes;
+        return;
+      }
+      const previousAccessPointID = Array.isArray(oldValue) ? oldValue[1] : '';
+      if (previousAccessPointID && previousAccessPointID !== accessPointID) {
+        // 切换接入点：清空已选命名空间，避免提交不属于该接入点的值
+        formModel.value.polarisNamespace = '' as CreateAppPolarisConfigInput['polarisNamespace'];
+      }
+      loadNamespaces();
+    },
+    { immediate: true },
+  );
 
   const defaultFormValue = ref<FormModelType>({
     instanceKey: '',
@@ -906,7 +1029,8 @@
     polarisToken: [
       {
         validator: (value: string) => {
-          if (!formModel.value.createNewService) {
+          // 接入点未开启客户端鉴权时，引入已有服务无需填写服务 Token
+          if (!formModel.value.createNewService && requirePolarisToken.value) {
             return !!value?.trim();
           }
           return true;
@@ -1088,10 +1212,14 @@
   async function handleCreate() {
     const createNewService = !!formModel.value.createNewService;
     const { enableWeightFactor, operator, polarisToken, ...formData } = formModel.value;
+    // 社区版北极星没有权重因子插件，不提交该字段
+    const weightFactorPayload = createNewService && !isPrivateAccessPoint.value ? { enableWeightFactor } : {};
+    const tokenPayload = createNewService ? {} : polarisToken ? { polarisToken } : {};
     const requestParams: CreateAppPolarisConfigRequest = {
       appID: appDetailStore.appID,
       ...(formData as FormModelType),
-      ...(createNewService ? { enableWeightFactor, operator: operator?.join(',') } : { polarisToken }),
+      ...weightFactorPayload,
+      ...(createNewService ? { operator: operator?.join(',') } : tokenPayload),
       servicePort: normalizeServicePort(),
     } as CreateAppPolarisConfigRequest;
     await PolarisConfigService.createAppPolarisConfig(requestParams, { interceptorErr: false });
@@ -1157,7 +1285,7 @@
       configName: props.editData?.name || '',
       servicePort: normalizeServicePort(),
       enableHealthCheck: formModel.value.enableHealthCheck,
-      ...(createNewService ? { enableWeightFactor: formModel.value.enableWeightFactor } : {}),
+      ...(createNewService && !isPrivateAccessPoint.value ? { enableWeightFactor: formModel.value.enableWeightFactor } : {}),
       serviceLabels: formModel.value.serviceLabels,
       instanceKey: formModel.value.instanceKey || '',
       polarisToken: formModel.value.polarisToken,

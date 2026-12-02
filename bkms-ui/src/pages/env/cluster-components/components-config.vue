@@ -55,6 +55,7 @@
   import AgonesPerfForm from './config-forms/agones-perf-form.vue';
   import CommonConfigForm from './config-forms/common-config-form.vue';
   import IngressConfigForm from './config-forms/ingress-config-form.vue';
+  import PolarisOperatorForm from './config-forms/polaris-operator-form.vue';
 
   interface Emits {
     (e: 'update:formData', value: Record<string, unknown>): void;
@@ -63,6 +64,8 @@
   interface Props {
     addonInfo?: ClusterAddonInfoOutput | null;
     componentsName?: string;
+    /** 北极星组件安装参数（按集群绑定的接入点生成） */
+    expectedValues?: Record<string, unknown>;
     formData?: null | Record<string, unknown>;
     isUpdate?: boolean;
   }
@@ -70,6 +73,7 @@
   const props = withDefaults(defineProps<Props>(), {
     addonInfo: null,
     componentsName: '',
+    expectedValues: undefined,
     formData: null,
     isUpdate: false,
   });
@@ -84,6 +88,7 @@
   // 组件映射表：新增组件只需在这里注册，无需改动模板和方法
   const componentMap: Record<string, Component> = {
     'bcs-ingress-controller': IngressConfigForm,
+    'bcs-polaris-operator': PolarisOperatorForm,
     agones: AgonesConfigForm,
   };
 
@@ -93,6 +98,7 @@
   // 统一向下传递的 props
   const formProps = computed(() => ({
     addonInfo: props.addonInfo,
+    expectedValues: props.expectedValues,
     isUpdate: props.isUpdate,
   }));
 

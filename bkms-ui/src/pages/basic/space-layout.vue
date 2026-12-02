@@ -22,7 +22,7 @@
     :list="menuList"
     :need-title="false"
   >
-    <!-- 与「基本信息」等 tab 共用 container-header，子页面可通过 Teleport 注入 TabHeader -->
+    <!-- 仅承载当前菜单标题；页签类页面把 TabHeader 放在自己的内容区，二者互不嵌套 -->
     <template #header>
       <div
         id="space-page-header"
@@ -36,15 +36,17 @@
 </template>
 
 <script lang="ts" setup>
-  import { computed, onMounted, ref, watch } from 'vue';
+  import { computed, ref, watch } from 'vue';
 
-  import { useRouter } from 'vue-router';
+  import { useRoute, useRouter } from 'vue-router';
   import { getBasicMenuList } from '~/composables/use-router-menu';
-  import { NavigationItem } from '~/config/navigation/types';
+  import { usePolarisAccessPointStore } from '~/stores/polaris-access-point';
 
+  const route = useRoute();
   const router = useRouter();
 
-  const menuList = ref<NavigationItem[]>([]);
+  // 菜单依赖功能开关与「空间是否已有自建接入点」，改为 computed 使异步数据到位后菜单自动出现
+  const menuList = computed(() => getBasicMenuList());
   const activeKey = ref<string>(
     (Array.isArray(router.currentRoute.value.params.menuName)
       ? router.currentRoute.value.params.menuName[0]
@@ -72,25 +74,19 @@
     });
   });
 
-  onMounted(() => {
-    menuList.value = getBasicMenuList();
-  });
+  // 进入空间设置时幂等加载接入点：菜单可见性依赖它，store 内部按空间去重
+  watch(
+    () => route.params.space as string,
+    space => {
+      if (space) usePolarisAccessPointStore().load(space);
+    },
+    { immediate: true },
+  );
 </script>
 
 <style lang="postcss" scoped>
-  /* 子页面将 TabHeader 放入 header 后，隐藏默认标题并撑开高度 */
-  :deep(.container-header:has(.tab-header-container)) {
-    height: auto !important;
-    padding: 0 !important;
-    align-items: stretch !important;
-  }
-
-  :deep(.container-header:has(.tab-header-container) .space-page-header-title) {
-    display: none;
-  }
-
-  :deep(.container-header .tab-header-container) {
-    box-shadow: none;
-    width: 100%;
+  /* space-page-header：仅承载导航标题，子页面的页签放置在内容区，不与其合并 */
+  :deep(.container-header .space-page-header-title) {
+    font-weight: 500;
   }
 </style>

@@ -41,6 +41,7 @@ export * from './account';
 export * from './workspace';
 export * from './bkintegrations-bkci';
 export * from './cfgswitch';
+export * from './code-repositories';
 export * from './workspace-components';
 export * from './depservice-redis';
 export * from './framework-config-templates';

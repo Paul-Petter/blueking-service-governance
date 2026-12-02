@@ -204,6 +204,34 @@
           </template>
         </TableColumn>
         <TableColumn
+          field="polarisAccessPointID"
+          :label="$t('北极星接入点')"
+          :min-width="140"
+          show-overflow="tooltip"
+        >
+          <template #default="{ row }: { row: EnvOutput }">
+            <span
+              v-if="!row?.polarisAccessPointID"
+              class="text-[#F59500]"
+              :title="$t('所在集群未绑定北极星接入点，环境无法使用北极星')"
+            >
+              {{ $t('未绑定') }}
+            </span>
+            <span
+              v-else-if="row.polarisAccessPointID === PLATFORM_ACCESS_POINT_ID"
+              class="text-[#4D4F56]"
+            >
+              {{ $t('平台默认') }}
+            </span>
+            <span
+              v-else
+              class="text-[#4D4F56]"
+            >
+              {{ polarisName(row.polarisAccessPointID) }}
+            </span>
+          </template>
+        </TableColumn>
+        <TableColumn
           field="appIDs"
           :label="$t('应用')"
           show-overflow="tooltip"
@@ -251,6 +279,7 @@
   import useTableEmpty from '~/composables/use-table-empty';
   import { useEnvDetailStore } from '~/stores/env-detail';
   import { useEnvListStateStore } from '~/stores/env-list-state';
+  import { PLATFORM_ACCESS_POINT_ID, usePolarisAccessPointStore } from '~/stores/polaris-access-point';
   import { useSpaceStore } from '~/stores/space';
 
   import EnvCategoryDescription from './components/env-category-description.vue';
@@ -282,6 +311,10 @@
   const isLoading = ref(false);
   const envList = ref<EnvOutput[]>([]);
   let listLoaded = false;
+
+  // 北极星接入点：列表新增列需要 ID → 名称映射，store 内按空间去重加载
+  const polarisStore = () => usePolarisAccessPointStore();
+  const polarisName = (id?: string) => polarisStore().getAccessPointName(id) || id || '';
   const pagination = ref({ count: 0, limit: savedState?.limit || 20, current: savedState?.current || 1 });
   const sortConfig = ref({
     multiple: false,
@@ -428,6 +461,8 @@
   async function handleGetEnvList() {
     if (!spaceStore.currentSpace) return;
     isLoading.value = true;
+    // 接入点名称映射与列表并行加载，私有化部署下才需要
+    polarisStore().load(spaceStore.currentSpace);
     envList.value = await EnvService.listEnvs(
       {
         workspaceID: spaceStore.currentSpace,

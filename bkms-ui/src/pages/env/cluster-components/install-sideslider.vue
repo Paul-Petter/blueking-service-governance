@@ -49,6 +49,7 @@
         v-model:form-data="formData"
         :addon-info="props.addonInfo"
         :components-name="props.componentsName"
+        :expected-values="props.expectedValues"
         :is-update="props.isUpdate"
       />
     </div>
@@ -92,6 +93,8 @@
   interface Props {
     addonInfo?: ClusterAddonInfoOutput | null;
     componentsName?: string;
+    /** 由集群绑定的北极星接入点生成的期望 values */
+    expectedValues?: Record<string, unknown>;
     isUpdate?: boolean;
     loading?: boolean;
     visible: boolean;
@@ -100,6 +103,7 @@
   const props = withDefaults(defineProps<Props>(), {
     addonInfo: null,
     componentsName: '',
+    expectedValues: undefined,
     isUpdate: false,
     loading: false,
   });

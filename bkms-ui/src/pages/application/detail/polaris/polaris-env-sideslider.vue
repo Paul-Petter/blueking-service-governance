@@ -80,6 +80,7 @@
             </template>
           </TableColumn>
           <TableColumn
+            v-if="!isPrivateAccessPoint"
             field="weight"
             :label="$t('单实例权重')"
             min-width="180"
@@ -193,6 +194,7 @@
             </template>
           </TableColumn>
           <TableColumn
+            v-if="!isPrivateAccessPoint"
             field="weight"
             :label="$t('单实例权重')"
             min-width="240"
@@ -219,12 +221,19 @@
           >
             <template #default="{ row }">
               <Button
+                v-if="!isPrivateAccessPoint"
                 text
                 theme="primary"
                 @click="handleShowWeightDialog(row)"
               >
                 {{ $t('调整权重') }}
               </Button>
+              <span
+                v-else
+                class="text-[12px] text-[#979BA5]"
+              >
+                --
+              </span>
             </template>
           </TableColumn>
         </Table>
@@ -261,6 +270,8 @@
   import TableException from '~/components/table-exception.vue';
   import { envTypeMap, envTypeTagClassMap } from '~/composables/use-env-manager';
   import { useAppDetail } from '~/stores/app-detail';
+  import { useFrontendFeaturesStore } from '~/stores/frontend-features';
+  import { PLATFORM_ACCESS_POINT_ID, usePolarisAccessPointStore } from '~/stores/polaris-access-point';
 
   import PolarisEnvWeightDialog from './polaris-env-weight-dialog.vue';
 
@@ -304,6 +315,17 @@
   const weightDialogVisible = ref(false);
   const editingEnv = ref<EnvWeightRow>();
   const submitting = ref(false);
+
+  // 社区版北极星没有权重因子插件，不提供调权入口
+  const featuresStore = useFrontendFeaturesStore();
+  const polarisStore = usePolarisAccessPointStore();
+  const isPrivateAccessPoint = computed(() => {
+    const names = new Set(currentConfig.value?.scopeEnvNames || []);
+    const hit = props.envList.find(env => env.name && names.has(env.name));
+    const accessPointID = hit?.polarisAccessPointID || '';
+    if (!accessPointID) return featuresStore.polarisWorkspaceAccessPoint && polarisStore.hasAccessPoints;
+    return accessPointID !== PLATFORM_ACCESS_POINT_ID;
+  });
 
   /** 每次加载或关闭侧栏时递增，用于识别并丢弃已过期的异步请求结果。 */
   let loadVersion = 0;

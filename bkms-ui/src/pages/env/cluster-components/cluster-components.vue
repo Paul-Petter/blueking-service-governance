@@ -177,6 +177,7 @@
     v-model:visible="isShowInstallSideslider"
     :addon-info="currentAddon"
     :components-name="currentComponentName"
+    :expected-values="polarisExpectedValues"
     :is-update="isUpdateMode"
     :loading="submittingComponentName === currentComponentName"
     @cancel="isShowInstallSideslider = false"
@@ -192,10 +193,14 @@
   import { useI18n } from 'vue-i18n';
   import { useRouter } from 'vue-router';
   import { ClusterAddonInfoOutput, ListClusterAddonsOutput } from '~/@types/v1/cluster-addon';
-  import { ClusterAddonService, PortPoolService } from '~/api/modules/v1';
+  import { ClusterAddonService, PolarisAccessPointsService, PortPoolService } from '~/api/modules/v1';
   import { isAppModelAppType } from '~/composables/app-type';
+  import { usePolarisAccessPointStore } from '~/stores/polaris-access-point';
+  import { useSpaceStore } from '~/stores/space';
 
   import InstallSideslider from './install-sideslider.vue';
+
+  import type { PolarisClusterOutput } from '~/@types/v1/polaris-access-points';
 
   // 应用类型分组中的组件项
   interface AddonItem {
@@ -304,6 +309,23 @@
   // 平台托管应用统一展示 bkmsApp 分组，旧登记值不再重复展示。
   const hiddenAppTypes = new Set(['trpc', 'taf']);
 
+  // 北极星接入点：环境所在集群绑定的接入点决定 bcs-polaris-operator 的安装参数
+  const clusterAccessPoint = ref<PolarisClusterOutput | undefined>();
+
+  /** 按接入点生成的期望 values，透传给北极星组件表单 */
+  const polarisExpectedValues = computed<Record<string, unknown> | undefined>(() => {
+    const accessPointID = clusterAccessPoint.value?.accessPointID;
+    if (!accessPointID) return undefined;
+    const accessPoint = usePolarisAccessPointStore().accessPoints.find(item => item.id === accessPointID);
+    if (!accessPoint?.id) return undefined;
+    return {
+      accessPointID: accessPoint.id,
+      accessPointName: accessPoint.name,
+      clientHosts: accessPoint.clientHosts || [],
+      hasToken: !!accessPoint.hasToken,
+    };
+  });
+
   // 按应用类型分组的计算属性
   const appTypeGroups = computed<AppTypeGroup[]>(() => {
     // 收集所有出现过的应用类型
@@ -386,10 +408,32 @@
       if (ingressController && ingressController.installInfo?.status === 'deployed') {
         fetchPortPoolCount();
       }
+      // 北极星组件需要按集群绑定的接入点生成安装参数
+      fetchClusterAccessPoint();
     } catch {
       addonList.value = [];
     } finally {
       isLoading.value = false;
+    }
+  }
+
+  // 查询环境所在集群的北极星绑定关系（未绑定接入点时组件无法生成参数）
+  async function fetchClusterAccessPoint() {
+    try {
+      const workspaceID = useSpaceStore().currentSpace;
+      // 北极星能力在未启用社区版的部署中不存在，接口缺失时直接跳过
+      if (!workspaceID || !PolarisAccessPointsService?.listPolarisClusters) return;
+      usePolarisAccessPointStore().load(workspaceID);
+      const clusters = await PolarisAccessPointsService.listPolarisClusters(
+        { workspaceID },
+        { interceptorErr: false },
+      );
+      clusterAccessPoint.value = (clusters || []).find(cluster =>
+        cluster.envs?.some(env => env.id === props.envId),
+      );
+    } catch (err) {
+      console.error('获取环境所属集群的北极星接入点失败:', err);
+      clusterAccessPoint.value = undefined;
     }
   }
 

@@ -62,6 +62,37 @@ export function formatRelativeTimeWithTooltip(
   return { text: relText, tooltip: absText };
 }
 
+/**
+ * 粗略相对时间：用于「3 个月前更新」这类跨度较大的场景。
+ * 1 分钟内按「刚刚」，其余按最大单位取整（秒/分钟/小时/天/月/年）。
+ * @returns { text, tooltip } text 为展示文本，tooltip 为完整绝对时间
+ */
+export function formatCoarseRelativeTime(date: Date | null | string | undefined): { text: string; tooltip: string } {
+  if (!date) return { text: '--', tooltip: '' };
+
+  const target = dayjs(date);
+  if (!target.isValid()) return { text: '--', tooltip: '' };
+
+  const now = dayjs();
+  const absText = target.format('YYYY-MM-DD HH:mm:ss');
+  const diffSeconds = now.diff(target, 'second');
+  if (diffSeconds < 60) return { text: '刚刚', tooltip: absText };
+
+  const diffMinutes = now.diff(target, 'minute');
+  if (diffMinutes < 60) return { text: `${diffMinutes} 分钟前`, tooltip: absText };
+
+  const diffHours = now.diff(target, 'hour');
+  if (diffHours < 24) return { text: `${diffHours} 小时前`, tooltip: absText };
+
+  const diffDays = now.diff(target, 'day');
+  if (diffDays < 30) return { text: `${diffDays} 天前`, tooltip: absText };
+
+  const diffMonths = now.diff(target, 'month');
+  if (diffMonths < 12) return { text: `${diffMonths} 个月前`, tooltip: absText };
+
+  return { text: `${now.diff(target, 'year')} 年前`, tooltip: absText };
+}
+
 export function useGreeting() {
   const greetingText = computed(() => {
     const hour = new Date().getHours();

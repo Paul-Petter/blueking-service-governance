@@ -204,6 +204,38 @@
                   :value="formatTimeByTimezone(envData?.createdAt?.toString() || '')"
                   value-color="#313238"
                 />
+                <!-- 北极星接入点：由所在集群决定，只读展示 -->
+                <FieldItem
+                  class="!w-auto"
+                  :container-height="22"
+                  field-direction="left"
+                  :field-value="$t('北极星接入点')"
+                  field-width="auto"
+                >
+                  <template #value>
+                    <span
+                      v-if="!envData?.polarisAccessPointID"
+                      class="inline-flex items-center gap-[4px] text-[12px] text-[#F59500]"
+                    >
+                      <span :title="$t('所在集群未绑定北极星接入点，环境无法使用北极星')">
+                        {{ $t('未绑定') }}
+                      </span>
+                      <span
+                        class="text-[#3A84FF] cursor-pointer hover:text-[#699DF4]"
+                        @click="handleGotoPolarisAccessPoint"
+                      >
+                        {{ $t('去绑定') }}
+                      </span>
+                    </span>
+                    <span
+                      v-else
+                      class="text-[12px] text-[#3A84FF] cursor-pointer hover:text-[#699DF4]"
+                      @click="handleGotoPolarisAccessPoint"
+                    >
+                      {{ polarisAccessPointName }}
+                    </span>
+                  </template>
+                </FieldItem>
               </div>
             </div>
           </div>
@@ -510,6 +542,7 @@
   import { envTypeAvatarColorMap, envTypeTagClassMap } from '~/composables/use-env-manager';
   import { useEnvDetailStore } from '~/stores/env-detail';
   import { useFrontendFeaturesStore } from '~/stores/frontend-features';
+  import { PLATFORM_ACCESS_POINT_ID, usePolarisAccessPointStore } from '~/stores/polaris-access-point';
   import { useSpaceStore } from '~/stores/space';
 
   import ClusterComponents from './cluster-components/cluster-components.vue';
@@ -530,6 +563,26 @@
   const featuresStore = useFrontendFeaturesStore();
   const envDetailStore = useEnvDetailStore();
   let disposed = false;
+
+  /** 环境所属集群绑定的北极星接入点名称：平台默认 / 自建接入点名 */
+  const polarisAccessPointName = computed(() => {
+    const id = envData.value?.polarisAccessPointID;
+    if (!id) return '';
+    if (id === PLATFORM_ACCESS_POINT_ID) return t('平台默认');
+    return usePolarisAccessPointStore().getAccessPointName(id) || id;
+  });
+
+  /** 跳转空间设置「北极星接入点」，未绑定时直达集群绑定页签 */
+  function handleGotoPolarisAccessPoint() {
+    router.push({
+      name: 'basicItem',
+      params: {
+        menuName: 'polarisAccessPoints',
+        space: spaceStore.currentSpace,
+      },
+      query: envData.value?.polarisAccessPointID ? {} : { activeTab: 'clusterBinding' },
+    });
+  }
   onBeforeUnmount(() => {
     disposed = true;
   });
