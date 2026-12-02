@@ -26,11 +26,12 @@
             {{ $t('接入前请确认已购买腾讯云北极星实例，并准备好实例的控制台访问地址、客户端访问地址与 Token。') }}
             <a
               class="text-[#3A84FF] ml-[4px]"
-              href="https://cloud.tencent.com/document/product/1364"
+              href="https://bk.tencent.com/docs/"
               rel="noopener noreferrer"
               target="_blank"
             >
               {{ $t('查看接入文档') }}
+              <i class="bkms-icon bkms-icon-jump-link text-[14px]"></i>
             </a>
           </div>
         </template>
@@ -42,7 +43,11 @@
         :model="formModel"
         :rules="formRules"
       >
-        <div class="grid grid-cols-2 gap-x-[24px]">
+        <ToggleCard
+          class="mb-[24px]"
+          :name="$t('基本信息')"
+          type="normal"
+        >
           <Form.FormItem
             :label="$t('名称')"
             property="name"
@@ -72,10 +77,10 @@
               :placeholder="$t('实例信息中的「控制台访问地址」，如 10.0.0.1:8080')"
             />
             <div class="text-[12px] text-[#979BA5] mt-[4px]">
-              {{ $t('未填写协议时自动补充 http://；应用北极星配置中点击服务名会跳转到此地址。') }}
+              {{ $t('实例信息里的「控制台访问地址」。应用北极星配置里点击服务名时就跳转到这里') }}
             </div>
           </Form.FormItem>
-        </div>
+        </ToggleCard>
 
         <Form.FormItem
           :label="$t('客户端访问地址')"
@@ -152,7 +157,9 @@
       <!-- 连通测试 -->
       <div class="flex flex-col gap-[8px]">
         <div class="flex items-center gap-[8px]">
-          <span class="text-[12px] font-700 text-[#313238]">{{ $t('连通测试') }}<span class="text-[#EA3636]"> *</span></span>
+          <span class="text-[12px] font-700 text-[#313238]"
+            >{{ $t('连通测试') }}<span class="text-[#EA3636]"> *</span></span
+          >
           <Button
             :loading="testing"
             @click="handleTest"
@@ -170,7 +177,11 @@
               <template v-if="testResult.ok">
                 {{ $t('连通测试通过') }}
                 <span class="ml-[8px]">
-                  {{ testResult.consoleAuth ? $t('服务端已开启客户端鉴权') : $t('服务端未开启客户端鉴权，引入已有服务时无需填写服务 Token') }}
+                  {{
+                    testResult.consoleAuth
+                      ? $t('服务端已开启客户端鉴权')
+                      : $t('服务端未开启客户端鉴权，引入已有服务时无需填写服务 Token')
+                  }}
                 </span>
               </template>
               <template v-else>
@@ -190,17 +201,6 @@
         :loading="clustersLoading"
       />
     </div>
-
-    <div class="shrink-0 px-[24px] py-[12px] border-t border-[#DCDEE5] flex justify-end gap-[8px]">
-      <Button :disabled="saving" @click="$emit('back')">{{ $t('取消') }}</Button>
-      <Button
-        :loading="saving"
-        theme="primary"
-        @click="handleSubmit"
-      >
-        {{ $t('保存，下一步') }}
-      </Button>
-    </div>
   </div>
 </template>
 
@@ -210,6 +210,7 @@
   import { Alert, Button, Form, Input, Message } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
   import { PolarisAccessPointsService } from '~/api/modules/v1';
+  import ToggleCard from '~/components/toggle-card.vue';
   import { usePolarisAccessPointStore } from '~/stores/polaris-access-point';
   import { useSpaceStore } from '~/stores/space';
 
@@ -221,7 +222,11 @@
     normalizeConsoleURL,
   } from '../utils';
 
-  import type { AccessPointOutput, ConnectivityTestOutput, PolarisClusterOutput } from '~/@types/v1/polaris-access-points';
+  import type {
+    AccessPointOutput,
+    ConnectivityTestOutput,
+    PolarisClusterOutput,
+  } from '~/@types/v1/polaris-access-points';
 
   /** 客户端地址数量上限（接口限制 1 ~ 10 个） */
   const MAX_CLIENT_HOSTS = 10;
@@ -232,7 +237,6 @@
   }>();
 
   const emit = defineEmits<{
-    back: [];
     'replace-token': [];
     saved: [accessPoint: AccessPointOutput];
   }>();
@@ -453,10 +457,19 @@
     { immediate: true },
   );
 
-  watch(() => props.isEdit, () => resetForm());
+  watch(
+    () => props.isEdit,
+    () => resetForm(),
+  );
 
   resetForm();
   loadClusters();
 
-  defineExpose({ isDirty: () => isDirty.value, test: handleTest, clusterSelection: pickerRef });
+  defineExpose({
+    isDirty: () => isDirty.value,
+    saving,
+    submit: handleSubmit,
+    test: handleTest,
+    clusterSelection: pickerRef,
+  });
 </script>

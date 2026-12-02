@@ -35,6 +35,20 @@ import type { NavigationItem } from '~/config/navigation/types';
 // 根据 menuId 获取对应的菜单列表
 export type MenuIdType = 'APP' | 'BASIC' | 'ENV' | 'PLATFORM' | 'PLUGIN';
 
+/** 过滤导航中被隐藏的菜单项，分组下无子项时一并移除 */
+export function filterNavigationItems(list: NavigationItem[], hiddenKeys: string | string[]): NavigationItem[] {
+  const hidden = new Set(Array.isArray(hiddenKeys) ? hiddenKeys : [hiddenKeys]);
+  return list.reduce<NavigationItem[]>((result, item) => {
+    if (!('children' in item)) {
+      if (!hidden.has(item.key)) result.push(item);
+      return result;
+    }
+    const children = item.children.filter(child => !hidden.has(child.key));
+    if (children.length) result.push({ ...item, children });
+    return result;
+  }, []);
+}
+
 // 获取空间设置导航菜单
 export function getBasicMenuList(): NavigationItem[] {
   const spaceStore = useSpaceStore();
@@ -50,20 +64,6 @@ export function getBasicMenuList(): NavigationItem[] {
   if (polarisVisible) return BASIC_NAVIGATION;
 
   return filterNavigationItems(BASIC_NAVIGATION, 'polarisAccessPoints');
-}
-
-/** 过滤导航中被隐藏的菜单项，分组下无子项时一并移除 */
-export function filterNavigationItems(list: NavigationItem[], hiddenKeys: string | string[]): NavigationItem[] {
-  const hidden = new Set(Array.isArray(hiddenKeys) ? hiddenKeys : [hiddenKeys]);
-  return list.reduce<NavigationItem[]>((result, item) => {
-    if (!('children' in item)) {
-      if (!hidden.has(item.key)) result.push(item);
-      return result;
-    }
-    const children = item.children.filter(child => !hidden.has(child.key));
-    if (children.length) result.push({ ...item, children });
-    return result;
-  }, []);
 }
 
 // 获取环境详情导航菜单

@@ -20,57 +20,92 @@
   <Sideslider
     v-model:is-show="visible"
     :before-close="handleBeforeClose"
-    :width="960"
     quick-close
     render-directive="if"
+    :width="740"
     @closed="handleClosed"
   >
     <template #header>
-      <div class="flex items-center gap-[12px]">
-        <span>{{ step === 'install' ? $t('安装组件') : isEdit ? $t('编辑接入点') : $t('新建接入点') }}</span>
-        <span
-          v-if="isEdit || step === 'install'"
-          class="text-[14px] text-[#979BA5]"
-        >
-          {{ accessPoint?.name }}
-        </span>
-        <!-- 步骤指示 -->
-        <div class="ml-auto flex items-center gap-[8px] text-[12px]">
-          <span :class="['step', step === 'info' ? 'step-active' : 'step-done']">
-            <span class="step-index">1</span>{{ $t('填写接入信息') }}
-          </span>
-          <span class="text-[#C4C6CC]">→</span>
-          <span :class="['step', step === 'install' ? 'step-active' : '']">
-            <span class="step-index">2</span>{{ $t('安装组件') }}
-          </span>
-        </div>
-      </div>
+      <DividerHeader
+        :show-divider="!!accessPoint?.name"
+        :title="formTitle"
+        :title-size="16"
+      >
+        <span class="truncate">{{ accessPoint?.name }}</span>
+      </DividerHeader>
     </template>
 
-    <!-- 第一步：填写接入信息 -->
-    <AccessInfoForm
-      v-if="step === 'info'"
-      ref="accessInfoFormRef"
-      :access-point="accessPoint"
-      :is-edit="isEdit"
-      @saved="handleSaved"
-      @back="handleClose"
-    />
-    <!-- 第二步：安装组件 -->
-    <InstallComponentsPanel
-      v-else
-      ref="installPanelRef"
-      :access-point="accessPoint!"
-      @finished="handleFinish"
-    />
+    <div class="flex flex-col h-full">
+      <Steps
+        class="w-[480px] shrink-0 pt-[24px] mx-auto"
+        :cur-step="curStep"
+        line-type="solid"
+        :steps="stepOptions"
+      />
+      <div class="flex-1 min-h-0">
+        <!-- 第一步：填写接入信息 -->
+        <AccessInfoForm
+          v-if="step === 'info'"
+          ref="accessInfoFormRef"
+          :access-point="accessPoint"
+          :is-edit="isEdit"
+          @saved="handleSaved"
+        />
+        <!-- 第二步：安装组件 -->
+        <InstallComponentsPanel
+          v-else
+          ref="installPanelRef"
+          :access-point="accessPoint!"
+          @finished="handleFinish"
+        />
+      </div>
+    </div>
+
+    <template #footer>
+      <div
+        v-if="step === 'info'"
+        class="flex items-center gap-[8px]"
+      >
+        <Button
+          :loading="accessInfoFormRef?.saving"
+          theme="primary"
+          @click="accessInfoFormRef?.submit()"
+        >
+          {{ $t('保存，下一步') }}
+        </Button>
+        <Button @click="handleClose">{{ $t('取消') }}</Button>
+      </div>
+      <div
+        v-else
+        class="flex items-center gap-[8px]"
+      >
+        <span class="text-[12px] text-[#979BA5] mr-auto">
+          {{ $t('关闭侧栏不会中断安装，可在「集群绑定」中查看进度。') }}
+        </span>
+        <Button
+          v-if="(installPanelRef?.pendingRows.length ?? 0) > 1"
+          :loading="installPanelRef?.installing"
+          @click="installPanelRef?.installAll()"
+        >
+          {{ $t('全部安装') }}
+        </Button>
+        <Button
+          theme="primary"
+          @click="handleFinish"
+        >
+          {{ $t('完成') }}
+        </Button>
+      </div>
+    </template>
   </Sideslider>
 </template>
 
 <script setup lang="ts">
   import { computed, ref, watch } from 'vue';
 
-  import { InfoBox, Sideslider } from 'bkui-vue';
+  import { Button, InfoBox, Sideslider, Steps } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
+  import DividerHeader from '~/components/divider-header.vue';
   import { usePolarisAccessPointStore } from '~/stores/polaris-access-point';
 
   import AccessInfoForm from './access-info-form.vue';
@@ -105,6 +140,12 @@
   const installPanelRef = ref<InstanceType<typeof InstallComponentsPanel> | null>(null);
 
   const isEdit = computed(() => mode.value === 'edit');
+  const formTitle = computed(() => {
+    if (step.value === 'install') return t('安装组件');
+    return isEdit.value ? t('编辑北极星接入点') : t('新建北极星接入点');
+  });
+  const curStep = computed(() => (step.value === 'info' ? 1 : 2));
+  const stepOptions = computed(() => [{ title: t('填写接入信息') }, { title: t('安装组件') }]);
 
   watch(visible, value => {
     if (!value) return;
@@ -112,23 +153,6 @@
     accessPoint.value = props.options?.accessPoint;
     step.value = mode.value === 'install' ? 'install' : 'info';
   });
-
-  function handleClose() {
-    visible.value = false;
-  }
-
-  /** 保存成功后进入安装组件步骤（接入点已有 ID） */
-  function handleSaved(saved: AccessPointOutput) {
-    accessPoint.value = saved;
-    mode.value = 'edit';
-    step.value = 'install';
-    emit('finished');
-  }
-
-  function handleFinish() {
-    emit('finished');
-    visible.value = false;
-  }
 
   /** 关闭前确认：表单有改动时提示 */
   async function handleBeforeClose() {
@@ -155,6 +179,10 @@
     });
   }
 
+  function handleClose() {
+    visible.value = false;
+  }
+
   async function handleClosed() {
     accessPoint.value = undefined;
     step.value = 'info';
@@ -162,43 +190,17 @@
     // 关闭后同步一次列表，保证安装进度等状态最新
     await polarisStore.refresh();
   }
+
+  function handleFinish() {
+    emit('finished');
+    visible.value = false;
+  }
+
+  /** 保存成功后进入安装组件步骤（接入点已有 ID） */
+  function handleSaved(saved: AccessPointOutput) {
+    accessPoint.value = saved;
+    mode.value = 'edit';
+    step.value = 'install';
+    emit('finished');
+  }
 </script>
-
-<style lang="postcss" scoped>
-  .step {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: #979ba5;
-
-    .step-index {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 16px;
-      height: 16px;
-      font-size: 10px;
-      border-radius: 50%;
-      background: #eaebf0;
-      color: #979ba5;
-    }
-  }
-
-  .step-active {
-    color: #3a84ff;
-
-    .step-index {
-      background: #3a84ff;
-      color: #fff;
-    }
-  }
-
-  .step-done {
-    color: #313238;
-
-    .step-index {
-      background: #2dcb56;
-      color: #fff;
-    }
-  }
-</style>

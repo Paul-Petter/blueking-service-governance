@@ -2550,7 +2550,7 @@ Token 无效，请确认腾讯云北极星实例的 Token 是否正确: Invalid 
 接入点名称已被使用，请更换: This access point name is already taken. Choose another one
 控制台访问地址: Console Address
 实例信息中的「控制台访问地址」，如 10.0.0.1:8080: 'Console address from the instance details, e.g. 10.0.0.1:8080'
-未填写协议时自动补充 http://；应用北极星配置中点击服务名会跳转到此地址。: http:// is added automatically when the protocol is omitted. Clicking a service name in the app Polaris configuration opens this address.
+实例信息里的「控制台访问地址」。应用北极星配置里点击服务名时就跳转到这里: Console address from the instance details. Clicking a service name in the app Polaris configuration opens this address.
 IP 或域名，可粘贴带协议或端口的地址: IP or domain. You can paste an address with protocol or port
 添加地址: Add Address
 '端口固定：OpenAPI 8090，SDK 8091，无需填写。': 'Ports are fixed: OpenAPI 8090, SDK 8091. No need to fill them in.'

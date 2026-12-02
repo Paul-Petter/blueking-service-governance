@@ -132,25 +132,6 @@
         </div>
       </Loading>
     </div>
-
-    <div class="shrink-0 px-[24px] py-[12px] border-t border-[#DCDEE5] flex items-center justify-end gap-[8px]">
-      <span class="text-[12px] text-[#979BA5] mr-auto">
-        {{ $t('关闭侧栏不会中断安装，可在「集群绑定」中查看进度。') }}
-      </span>
-      <Button
-        v-if="pendingRows.length > 1"
-        :loading="installing"
-        @click="handleInstallAll"
-      >
-        {{ $t('全部安装') }}
-      </Button>
-      <Button
-        theme="primary"
-        @click="$emit('finished')"
-      >
-        {{ $t('完成') }}
-      </Button>
-    </div>
   </div>
 </template>
 
@@ -253,5 +234,11 @@
     loadData();
   });
 
-  defineExpose({ refresh: loadData, emit_finished: () => emit('finished') });
+  defineExpose({
+    refresh: loadData,
+    installing,
+    pendingRows,
+    installAll: handleInstallAll,
+    emit_finished: () => emit('finished'),
+  });
 </script>
