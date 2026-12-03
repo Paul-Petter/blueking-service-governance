@@ -19,21 +19,22 @@
 <template>
   <Dialog
     v-model:is-show="visible"
-    :title="$t('更换 Token')"
-    :width="560"
     render-directive="if"
+    :title="$t('更换 Token')"
+    :width="520"
   >
-    <div class="flex flex-col gap-[12px]">
-      <Alert
-        theme="info"
-        :title="$t('保存前会先用新 Token 做一次连通测试，通过后才会替换。')"
-      />
+    <div class="flex flex-col gap-[16px]">
+      <div class="px-[16px] py-[12px] bg-[#F5F7FA] text-[12px] leading-[20px] text-[#4D4F56]">
+        <div>{{ $t('接入点：{name}', { name: current?.name || '' }) }}</div>
+        <div>{{ $t('OpenAPI 地址: {address}', { address: openApiAddress }) }}</div>
+      </div>
       <Form
         ref="formRef"
         form-type="vertical"
         :model="formModel"
       >
         <Form.FormItem
+          class="mb-[0px]"
           :label="$t('新 Token')"
           property="token"
           required
@@ -46,24 +47,29 @@
           />
         </Form.FormItem>
       </Form>
+      <div class="text-[12px] leading-[20px] text-[#979BA5] mt-[-4px]">
+        {{
+          $t(
+            '保存前会用新 Token 做一次连通测试。保存后平台立即改用新 Token，旧 Token 请在北极星控制台确认无调用后再停用。',
+          )
+        }}
+      </div>
       <Alert
         v-if="testResult"
         :theme="testResult.ok ? 'success' : 'error'"
-        :title="
-          testResult.ok ? $t('连通测试通过') : getConnectivityAdvice(testResult.reason, testResult.message)
-        "
+        :title="testResult.ok ? $t('连通测试通过') : getConnectivityAdvice(testResult.reason, testResult.message)"
       />
     </div>
     <template #footer>
       <div class="flex justify-end gap-[8px]">
-        <Button @click="visible = false">{{ $t('取消') }}</Button>
         <Button
           :loading="saving"
           theme="primary"
           @click="handleSubmit"
         >
-          {{ $t('保存') }}
+          {{ $t('确定') }}
         </Button>
+        <Button @click="visible = false">{{ $t('取消') }}</Button>
       </div>
     </template>
   </Dialog>
@@ -78,7 +84,7 @@
   import { usePolarisAccessPointStore } from '~/stores/polaris-access-point';
   import { useSpaceStore } from '~/stores/space';
 
-  import { getConnectivityAdvice } from '../utils';
+  import { getConnectivityAdvice, POLARIS_OPEN_API_PORT } from '../utils';
 
   import type { AccessPointOutput, ConnectivityTestOutput } from '~/@types/v1/polaris-access-points';
 
@@ -100,6 +106,15 @@
 
   const saving = ref(false);
   const current = computed(() => props.accessPoint);
+  const openApiAddress = computed(() => {
+    const host = current.value?.clientHosts?.[0];
+    if (!host) return '';
+    const hostname = host
+      .replace(/^https?:\/\//i, '')
+      .split('/')[0]
+      .replace(/:\d+$/, '');
+    return `http://${hostname}:${POLARIS_OPEN_API_PORT}`;
+  });
   const testResult = ref<ConnectivityTestOutput | null>(null);
   const formModel = reactive({ token: '' });
 

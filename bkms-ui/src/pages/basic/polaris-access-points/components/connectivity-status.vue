@@ -17,7 +17,7 @@
 -->
 
 <template>
-  <div class="flex flex-col gap-[2px]">
+  <div class="flex flex-col">
     <span
       v-if="!lastConnectivity"
       class="inline-flex items-center gap-[6px] text-[12px] text-[#979BA5]"
@@ -72,7 +72,8 @@
       <span
         v-if="failureText"
         v-bk-tooltips="{ content: failureAdvice, placement: 'top', disabled: !failureAdvice }"
-        class="text-[12px] text-[#979BA5] line-clamp-2 w-fit"
+        class="min-w-0 text-[12px] text-[#979BA5] overflow-hidden text-ellipsis whitespace-nowrap"
+        :title="failureText"
       >
         {{ failureText }}
       </span>

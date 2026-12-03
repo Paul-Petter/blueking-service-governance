@@ -215,17 +215,32 @@
                   <template #value>
                     <span
                       v-if="!envData?.polarisAccessPointID"
-                      class="inline-flex items-center gap-[4px] text-[12px] text-[#F59500]"
+                      class="inline-flex items-center gap-[4px] text-[12px] text-[#979BA5]"
                     >
-                      <span :title="$t('所在集群未绑定北极星接入点，环境无法使用北极星')">
-                        {{ $t('未绑定') }}
-                      </span>
+                      <span>{{ $t('未绑定') }}</span>
                       <span
-                        class="text-[#3A84FF] cursor-pointer hover:text-[#699DF4]"
+                        v-bk-tooltips="{
+                          content: $t(
+                            '未绑定北极星接入点时，该环境不能绑定北极星配置，不能安装 bcs-polaris-operator。tRPC 应用将无法正常发布。请在空间的「北极星接入点」里编辑接入点并勾选环境所在的集群。',
+                          ),
+                          theme: 'dark',
+                          maxWidth: 520,
+                        }"
+                        class="inline-flex items-center"
+                      >
+                        <Help
+                          :height="14"
+                          :width="14"
+                        />
+                      </span>
+                      <Button
+                        size="small"
+                        text
+                        theme="primary"
                         @click="handleGotoPolarisAccessPoint"
                       >
                         {{ $t('去绑定') }}
-                      </span>
+                      </Button>
                     </span>
                     <span
                       v-else
@@ -529,7 +544,7 @@
   import { computed, onBeforeUnmount, ref, watch } from 'vue';
 
   import { Button, DatePicker, Form, Input, Message, OverflowTitle, Select, Tag } from 'bkui-vue';
-  import { ExclamationCircleShape } from 'bkui-vue/lib/icon';
+  import { ExclamationCircleShape, Help } from 'bkui-vue/lib/icon';
   import { cloneDeep, countBy } from 'lodash-es';
   import { useI18n } from 'vue-i18n';
   import { useRoute, useRouter } from 'vue-router';

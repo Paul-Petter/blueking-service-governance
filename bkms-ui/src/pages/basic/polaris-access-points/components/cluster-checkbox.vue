@@ -17,9 +17,17 @@
 -->
 
 <template>
-  <div :class="['flex items-center gap-[8px] py-[6px] min-w-0', disabled ? 'opacity-60' : '']">
+  <div
+    v-bk-tooltips="{ content: hint, disabled: !hint, placement: 'bottom' }"
+    :class="[
+      'flex items-center gap-[8px] py-[6px] min-w-0',
+      disabled ? 'opacity-60' : '',
+      hint ? 'cursor-not-allowed' : '',
+    ]"
+  >
     <Checkbox
       :disabled="disabled"
+      :label="label"
       :model-value="checked"
       @change="(value: boolean) => emit('update:checked', !!value)"
     />
@@ -38,13 +46,13 @@
       >
         {{ tag }}
       </Tag>
-      <span
-        v-if="hint"
-        class="text-[12px] text-[#F59500] shrink-0"
-      >
-        {{ hint }}
-      </span>
     </div>
+    <span
+      v-if="suffix"
+      class="text-[12px] text-[#979BA5] shrink-0"
+    >
+      {{ suffix }}
+    </span>
   </div>
 </template>
 
@@ -57,17 +65,23 @@
 
   withDefaults(
     defineProps<{
-      checked: boolean;
+      checked?: boolean;
       /** 已绑定其他接入点：勾选框始终不选中但仍展示 */
       checkedVisible?: boolean;
       cluster: PolarisClusterOutput;
       disabled?: boolean;
       hint?: string;
+      /** CheckboxGroup 中该选项对应的值 */
+      label?: string;
+      suffix?: string;
       tag?: string;
     }>(),
     {
+      checked: false,
       disabled: false,
       hint: '',
+      label: '',
+      suffix: '',
       tag: '',
       checkedVisible: false,
     },

@@ -23,7 +23,7 @@
       <Alert theme="info">
         <template #title>
           <div class="leading-[20px]">
-            {{ $t('接入前请确认已购买腾讯云北极星实例，并准备好实例的控制台访问地址、客户端访问地址与 Token。') }}
+            {{ $t('接入前需要在腾讯云准备好北极星实例的访问地址、放通网络，并为 bkms 创建 Token。') }}
             <a
               class="text-[#3A84FF] ml-[4px]"
               href="https://bk.tencent.com/docs/"
@@ -44,7 +44,7 @@
         :rules="formRules"
       >
         <ToggleCard
-          class="mb-[24px]"
+          class="mb-[16px]"
           :name="$t('基本信息')"
           type="normal"
         >
@@ -57,17 +57,11 @@
               v-model.trim="formModel.name"
               :maxlength="64"
               :placeholder="$t('请输入接入点名称，空间内唯一')"
-              @blur="validateNameDuplicate"
             />
-            <div
-              v-if="nameDuplicated"
-              class="text-[12px] text-[#EA3636] mt-[4px]"
-            >
-              {{ $t('接入点名称已被使用，请更换') }}
-            </div>
           </Form.FormItem>
 
           <Form.FormItem
+            class="mb-[0px]"
             :label="$t('控制台访问地址')"
             property="consoleURL"
             required
@@ -76,130 +70,131 @@
               v-model.trim="formModel.consoleURL"
               :placeholder="$t('实例信息中的「控制台访问地址」，如 10.0.0.1:8080')"
             />
-            <div class="text-[12px] text-[#979BA5] mt-[4px]">
+            <div class="text-[12px] text-[#979BA5] mt-[4px] leading-[20px]">
               {{ $t('实例信息里的「控制台访问地址」。应用北极星配置里点击服务名时就跳转到这里') }}
             </div>
           </Form.FormItem>
         </ToggleCard>
 
-        <Form.FormItem
-          :label="$t('客户端访问地址')"
-          property="clientHosts"
-          required
+        <ToggleCard
+          class="mb-[16px]"
+          :name="$t('连接信息')"
+          type="normal"
         >
-          <div class="flex flex-col gap-[8px]">
-            <div
-              v-for="(_, index) in formModel.clientHosts"
-              :key="index"
-              class="flex items-center gap-[8px] max-w-[560px]"
-            >
-              <Input
-                v-model.trim="formModel.clientHosts[index]"
-                :placeholder="$t('IP 或域名，可粘贴带协议或端口的地址')"
-              />
-              <Button
-                v-if="formModel.clientHosts.length > 1"
-                text
-                theme="danger"
-                @click="removeClientHost(index)"
-              >
-                {{ $t('移除') }}
-              </Button>
-            </div>
-            <Button
-              v-if="formModel.clientHosts.length < MAX_CLIENT_HOSTS"
-              class="w-fit"
-              text
-              theme="primary"
-              @click="addClientHost"
-            >
-              + {{ $t('添加地址') }}
-            </Button>
-            <div class="text-[12px] text-[#979BA5]">
-              {{ $t('端口固定：OpenAPI 8090，SDK 8091，无需填写。') }}
-            </div>
-          </div>
-        </Form.FormItem>
-
-        <!-- Token：新建必填，编辑仅展示更新时间并通过「更换 Token」修改 -->
-        <Form.FormItem
-          v-if="!isEdit"
-          :label="$t('Token')"
-          property="token"
-          required
-        >
-          <Input
-            v-model.trim="formModel.token"
-            class="max-w-[560px]"
-            :placeholder="$t('腾讯云北极星实例的 Token')"
-            show-password
-            type="password"
-          />
-        </Form.FormItem>
-        <Form.FormItem
-          v-else
-          :label="$t('Token')"
-        >
-          <div class="flex items-center gap-[12px] text-[12px]">
-            <span class="text-[#313238]">
-              {{ accessPoint?.hasToken ? $t('已配置') : $t('未配置') }}
-            </span>
-            <span
-              class="text-[#3A84FF] cursor-pointer"
-              @click="$emit('replace-token')"
-            >
-              {{ $t('更换 Token') }}
-            </span>
-          </div>
-        </Form.FormItem>
-      </Form>
-
-      <!-- 连通测试 -->
-      <div class="flex flex-col gap-[8px]">
-        <div class="flex items-center gap-[8px]">
-          <span class="text-[12px] font-700 text-[#313238]"
-            >{{ $t('连通测试') }}<span class="text-[#EA3636]"> *</span></span
+          <Form.FormItem
+            :label="$t('客户端访问地址')"
+            property="clientHosts"
+            required
           >
+            <TagInput
+              v-model="formModel.clientHosts"
+              allow-create
+              clearable
+              has-delete-icon
+              :max-data="MAX_CLIENT_HOSTS"
+              :paste-fn="handleClientHostsPaste"
+              :placeholder="$t('输入地址后回车，可添加多个')"
+            />
+            <div class="text-[12px] text-[#979BA5] mt-[4px] leading-[20px]">
+              {{
+                $t('实例信息里的「客户端访问地址」，生产环境建议使用内网地址。跨域多可用区实例可以添加多个地域的地址')
+              }}
+            </div>
+          </Form.FormItem>
+
+          <Form.FormItem
+            :label="$t('Token')"
+            property="token"
+            :required="!isEdit"
+          >
+            <div
+              v-if="isEdit"
+              class="flex flex-wrap items-center gap-x-[12px] gap-y-[4px] h-[32px] text-[12px] text-[#979BA5]"
+            >
+              <template v-if="accessPoint?.hasToken">
+                <span class="text-[#4D4F56]">••••••</span>
+                <span v-bk-tooltips="{ content: tokenUpdatedAt.tooltip, placement: 'top' }">
+                  {{ tokenUpdatedAt.text }}{{ $t('更新') }}
+                </span>
+                <span>{{ $t('如需更换，请在列表中点击「更换 Token」') }}</span>
+              </template>
+              <span
+                v-else
+                class="text-[#979BA5]"
+                >{{ $t('未配置') }}</span
+              >
+            </div>
+            <Input
+              v-else
+              v-model.trim="formModel.token"
+              :placeholder="$t('腾讯云北极星实例的 Token')"
+              show-password
+              type="password"
+            />
+          </Form.FormItem>
+
           <Button
             :loading="testing"
+            outline
+            theme="primary"
             @click="handleTest"
           >
-            {{ $t('测试连通性') }}
+            {{ $t('连接测试') }}
           </Button>
-          <span class="text-[12px] text-[#979BA5]">{{ $t('保存前必须通过连通测试') }}</span>
-        </div>
-        <Alert
-          v-if="testResult"
-          :theme="testResult.ok ? 'success' : 'error'"
-        >
-          <template #title>
-            <div class="leading-[20px]">
-              <template v-if="testResult.ok">
-                {{ $t('连通测试通过') }}
-                <span class="ml-[8px]">
-                  {{
-                    testResult.consoleAuth
-                      ? $t('服务端已开启客户端鉴权')
-                      : $t('服务端未开启客户端鉴权，引入已有服务时无需填写服务 Token')
-                  }}
-                </span>
-              </template>
-              <template v-else>
-                {{ getConnectivityAdvice(testResult.reason, testResult.message) }}
-              </template>
-            </div>
-          </template>
-        </Alert>
-      </div>
 
-      <!-- 绑定集群 -->
-      <ClusterBindingPicker
-        ref="pickerRef"
-        v-model="formModel.clusterIDs"
-        :access-point-id="accessPoint?.id"
-        :clusters="clusters"
-        :loading="clustersLoading"
-      />
+          <Alert
+            v-if="testResult"
+            class="mt-[8px]"
+            show-icon
+            :theme="testResult.ok ? 'success' : 'error'"
+          >
+            <template #title>
+              <div class="leading-[20px]">
+                <template v-if="testResult.ok">
+                  <div v-if="testResult.version">
+                    {{ $t('连接成功，北极星版本 {version}', { version: testResult.version }) }}
+                  </div>
+                  <div v-else>{{ $t('连接成功') }}</div>
+                  <div
+                    v-if="testResult.namespaces?.length"
+                    class="mt-[4px]"
+                  >
+                    {{ $t('命名空间') }}：{{ testResult.namespaces.join('、') }}
+                  </div>
+                  <div class="mt-[4px]">
+                    {{ testResult.consoleAuth ? $t('客户端鉴权已开启') : $t('客户端鉴权未开启') }}
+                    <a
+                      class="text-[#3A84FF] cursor-pointer"
+                      href="https://cloud.tencent.com/document/product/1364/70436"
+                      rel="noopener noreferrer"
+                      target="_blank"
+                    >
+                      {{ $t('了解客户端鉴权') }}
+                      <i class="bkms-icon bkms-icon-jump-link" />
+                    </a>
+                  </div>
+                </template>
+                <template v-else>
+                  {{ getConnectivityAdvice(testResult.reason, testResult.message) }}
+                </template>
+              </div>
+            </template>
+          </Alert>
+        </ToggleCard>
+
+        <ToggleCard
+          :name="$t('绑定集群')"
+          type="normal"
+        >
+          <ClusterBindingPicker
+            ref="pickerRef"
+            v-model="formModel.clusterIDs"
+            :access-point-id="accessPoint?.id"
+            :clusters="clusters"
+            :loading="clustersLoading"
+          />
+        </ToggleCard>
+      </Form>
     </div>
   </div>
 </template>
@@ -207,20 +202,22 @@
 <script setup lang="ts">
   import { computed, reactive, ref, watch } from 'vue';
 
-  import { Alert, Button, Form, Input, Message } from 'bkui-vue';
+  import { Alert, Button, Form, Input, Message, TagInput } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
   import { PolarisAccessPointsService } from '~/api/modules/v1';
   import ToggleCard from '~/components/toggle-card.vue';
+  import { formatCoarseRelativeTime } from '~/composables/use-time';
   import { usePolarisAccessPointStore } from '~/stores/polaris-access-point';
   import { useSpaceStore } from '~/stores/space';
 
-  import ClusterBindingPicker from './cluster-binding-picker.vue';
   import {
     getConnectivityAdvice,
     isAccessPointNameDuplicated,
+    normalizeClientHost,
     normalizeClientHosts,
     normalizeConsoleURL,
   } from '../utils';
+  import ClusterBindingPicker from './cluster-binding-picker.vue';
 
   import type {
     AccessPointOutput,
@@ -231,13 +228,15 @@
   /** 客户端地址数量上限（接口限制 1 ~ 10 个） */
   const MAX_CLIENT_HOSTS = 10;
 
+  /** 连通测试结果；version 为服务端扩展字段 */
+  type TestResult = ConnectivityTestOutput & { version?: string };
+
   const props = defineProps<{
     accessPoint?: AccessPointOutput;
     isEdit?: boolean;
   }>();
 
   const emit = defineEmits<{
-    'replace-token': [];
     saved: [accessPoint: AccessPointOutput];
   }>();
 
@@ -252,15 +251,14 @@
   const clustersLoading = ref(false);
   const testing = ref(false);
   const saving = ref(false);
-  const nameDuplicated = ref(false);
-  const testResult = ref<ConnectivityTestOutput | null>(null);
+  const testResult = ref<null | TestResult>(null);
   /** 连通测试通过时的入参签名，参数变化后需重新测试 */
   const testedSignature = ref('');
   /** 表单初始快照，用于判断是否有未保存改动 */
   const initialSnapshot = ref('');
 
   const formModel = reactive({
-    clientHosts: [''],
+    clientHosts: [] as string[],
     clusterIDs: [] as string[],
     consoleURL: '',
     name: '',
@@ -287,8 +285,23 @@
         trigger: 'blur',
       },
     ],
-    name: [{ required: true, message: t('请填写接入点名称'), trigger: 'blur' }],
-    token: [{ required: true, message: t('请填写 Token'), trigger: 'blur' }],
+    name: [
+      { required: true, message: t('请填写接入点名称'), trigger: 'blur' },
+      {
+        validator: (value: string) =>
+          !isAccessPointNameDuplicated(polarisStore.accessPoints, value, props.accessPoint?.id),
+        message: t('接入点名称已被使用，请更换'),
+        trigger: 'blur',
+      },
+    ],
+    // 编辑态 Token 只读展示、由「更换 Token」弹窗单独维护，无需在此校验
+    token: [
+      {
+        validator: (value: string) => props.isEdit || !!value?.trim(),
+        message: t('请填写 Token'),
+        trigger: 'blur',
+      },
+    ],
   };
 
   /** 当前填写内容的签名，用于判断连通测试结果是否仍然有效 */
@@ -302,98 +315,21 @@
 
   const isDirty = computed(() => JSON.stringify(formModel) !== initialSnapshot.value);
   const hasValidTest = computed(() => !!testResult.value?.ok && testedSignature.value === testSignature.value);
+  const tokenUpdatedAt = computed(() => formatCoarseRelativeTime(props.accessPoint?.updatedAt));
 
-  function resetForm() {
-    const source = props.accessPoint;
-    formModel.name = source?.name || '';
-    formModel.consoleURL = source?.consoleURL || '';
-    formModel.clientHosts = source?.clientHosts?.length ? [...source.clientHosts] : [''];
-    formModel.token = '';
-    formModel.clusterIDs = [];
-    testResult.value = null;
-    testedSignature.value = '';
-    nameDuplicated.value = false;
-    initialSnapshot.value = JSON.stringify(formModel);
-  }
-
-  async function loadClusters() {
-    const workspaceID = spaceStore.currentSpace;
-    if (!workspaceID) return;
-    clustersLoading.value = true;
-    try {
-      const list = await PolarisAccessPointsService.listPolarisClusters({ workspaceID }, { interceptorErr: false });
-      clusters.value = list || [];
-      // 编辑时回填当前绑定的集群
-      if (props.isEdit && props.accessPoint?.id) {
-        formModel.clusterIDs = clusters.value
-          .filter(cluster => cluster.accessPointID === props.accessPoint?.id && cluster.clusterID)
-          .map(cluster => cluster.clusterID as string);
-      }
-      initialSnapshot.value = JSON.stringify(formModel);
-    } catch (err) {
-      console.error('加载集群列表失败:', err);
-      clusters.value = [];
-    } finally {
-      clustersLoading.value = false;
-    }
-  }
-
-  function addClientHost() {
-    if (formModel.clientHosts.length >= MAX_CLIENT_HOSTS) return;
-    formModel.clientHosts.push('');
-  }
-
-  function removeClientHost(index: number) {
-    formModel.clientHosts.splice(index, 1);
-  }
-
-  function validateNameDuplicate() {
-    nameDuplicated.value = isAccessPointNameDuplicated(
-      polarisStore.accessPoints,
-      formModel.name,
-      props.accessPoint?.id,
-    );
-    return !nameDuplicated.value;
-  }
-
-  /** 执行连通测试；编辑态未填新 Token 时由服务端使用已保存的 Token */
-  async function handleTest() {
-    if (testing.value) return;
-    const hosts = normalizeClientHosts(formModel.clientHosts);
-    if (!hosts.length || !formModel.consoleURL) {
-      Message({ message: t('请先填写控制台访问地址与客户端访问地址'), theme: 'warning' });
-      return;
-    }
-    testing.value = true;
-    const signature = testSignature.value;
-    try {
-      const result = await PolarisAccessPointsService.testPolarisAccessPointConnectivity(
-        {
-          clientHosts: hosts,
-          consoleURL: normalizeConsoleURL(formModel.consoleURL),
-          id: props.accessPoint?.id,
-          // 编辑态未填写新 Token 时不传 token 字段，服务端使用已保存的 Token
-          ...(props.isEdit && !formModel.token ? {} : { token: formModel.token }),
-          workspaceID: spaceStore.currentSpace,
-        },
-        { interceptorErr: false },
-      );
-      testResult.value = result || null;
-      testedSignature.value = signature;
-    } catch (err) {
-      console.error('北极星连通测试失败:', err);
-      testResult.value = { message: t('连通测试请求失败，请稍后重试'), ok: false };
-      testedSignature.value = signature;
-    } finally {
-      testing.value = false;
-    }
+  /** TagInput 粘贴解析：支持逗号、分号、换行、空格分隔，并规范化地址 */
+  function handleClientHostsPaste(value: string) {
+    return value
+      .split(/[,;\n\r\t ]+/)
+      .map(normalizeClientHost)
+      .filter(Boolean)
+      .map(host => ({ id: host, name: host }));
   }
 
   async function handleSubmit() {
     if (saving.value) return;
     const valid = await formRef.value?.validate().catch(() => false);
     if (!valid) return;
-    if (!validateNameDuplicate()) return;
 
     const hosts = normalizeClientHosts(formModel.clientHosts);
     if (!hosts.length) {
@@ -447,6 +383,73 @@
     } finally {
       saving.value = false;
     }
+  }
+
+  /** 执行连通测试；编辑态未填新 Token 时由服务端使用已保存的 Token */
+  async function handleTest() {
+    if (testing.value) return;
+    const hosts = normalizeClientHosts(formModel.clientHosts);
+    if (!hosts.length || !formModel.consoleURL) {
+      Message({ message: t('请先填写控制台访问地址与客户端访问地址'), theme: 'warning' });
+      return;
+    }
+    testing.value = true;
+    const signature = testSignature.value;
+    try {
+      const result = await PolarisAccessPointsService.testPolarisAccessPointConnectivity(
+        {
+          clientHosts: hosts,
+          consoleURL: normalizeConsoleURL(formModel.consoleURL),
+          id: props.accessPoint?.id,
+          // 编辑态未填写新 Token 时不传 token 字段，服务端使用已保存的 Token
+          ...(props.isEdit && !formModel.token ? {} : { token: formModel.token }),
+          workspaceID: spaceStore.currentSpace,
+        },
+        { interceptorErr: false },
+      );
+      testResult.value = result || null;
+      testedSignature.value = signature;
+    } catch (err) {
+      console.error('北极星连通测试失败:', err);
+      testResult.value = { message: t('连通测试请求失败，请稍后重试'), ok: false };
+      testedSignature.value = signature;
+    } finally {
+      testing.value = false;
+    }
+  }
+
+  async function loadClusters() {
+    const workspaceID = spaceStore.currentSpace;
+    if (!workspaceID) return;
+    clustersLoading.value = true;
+    try {
+      const list = await PolarisAccessPointsService.listPolarisClusters({ workspaceID }, { interceptorErr: false });
+      clusters.value = list || [];
+      // 编辑时回填当前绑定的集群
+      if (props.isEdit && props.accessPoint?.id) {
+        formModel.clusterIDs = clusters.value
+          .filter(cluster => cluster.accessPointID === props.accessPoint?.id && cluster.clusterID)
+          .map(cluster => cluster.clusterID as string);
+      }
+      initialSnapshot.value = JSON.stringify(formModel);
+    } catch (err) {
+      console.error('加载集群列表失败:', err);
+      clusters.value = [];
+    } finally {
+      clustersLoading.value = false;
+    }
+  }
+
+  function resetForm() {
+    const source = props.accessPoint;
+    formModel.name = source?.name || '';
+    formModel.consoleURL = source?.consoleURL || '';
+    formModel.clientHosts = source?.clientHosts?.length ? [...source.clientHosts] : [];
+    formModel.token = '';
+    formModel.clusterIDs = [];
+    testResult.value = null;
+    testedSignature.value = '';
+    initialSnapshot.value = JSON.stringify(formModel);
   }
 
   watch(

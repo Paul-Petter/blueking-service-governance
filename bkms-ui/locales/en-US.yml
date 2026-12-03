@@ -2545,6 +2545,7 @@ Token 无效，请确认腾讯云北极星实例的 Token 是否正确: Invalid 
 未安装: Not Installed
 填写接入信息: Access Info
 接入前请确认已购买腾讯云北极星实例，并准备好实例的控制台访问地址、客户端访问地址与 Token。: Before connecting, make sure you have purchased a Tencent Cloud Polaris instance and prepared its console address, client address, and token.
+接入前需要在腾讯云准备好北极星实例的访问地址、放通网络，并为 bkms 创建 Token。: Before connecting, prepare the Polaris instance address in Tencent Cloud, allow network access, and create a Token for bkms.
 查看接入文档: View guide
 请输入接入点名称，空间内唯一: Enter an access point name, unique within the workspace
 接入点名称已被使用，请更换: This access point name is already taken. Choose another one
@@ -2554,7 +2555,16 @@ Token 无效，请确认腾讯云北极星实例的 Token 是否正确: Invalid 
 IP 或域名，可粘贴带协议或端口的地址: IP or domain. You can paste an address with protocol or port
 添加地址: Add Address
 '端口固定：OpenAPI 8090，SDK 8091，无需填写。': 'Ports are fixed: OpenAPI 8090, SDK 8091. No need to fill them in.'
+连接信息: Connection Info
+输入地址后回车，可添加多个: Press Enter after entering an address to add more
+实例信息里的「客户端访问地址」，生产环境建议使用内网地址。跨域多可用区实例可以添加多个地域的地址: Client address from the instance details. Internal addresses are recommended in production. Multi-region instances can add addresses from multiple regions.
 腾讯云北极星实例的 Token: Token of the Tencent Cloud Polaris instance
+如需更换，请在列表中点击「更换 Token」: To replace it, click "Replace Token" in the list
+连接测试: Test Connection
+'连接成功，北极星版本 {version}': 'Connected, Polaris version {version}'
+客户端鉴权已开启: Client authentication enabled
+客户端鉴权未开启: Client authentication disabled
+了解客户端鉴权: Learn about client authentication
 测试连通性: Test Connectivity
 保存前必须通过连通测试: The connectivity test must pass before saving
 请填写至少一个客户端访问地址: Enter at least one client address
@@ -2570,19 +2580,28 @@ IP 或域名，可粘贴带协议或端口的地址: IP or domain. You can paste
 离开将会导致未保存信息丢失，确认离开？: Unsaved changes will be lost. Leave anyway?
 继续编辑: Keep Editing
 集群上现有和以后新建的环境都会使用该接入点: Existing and future environments on the cluster will use this access point
+集群上现有和以后新建的环境都会连接到这套北极星，应用的北极星配置也能选这些环境。一个集群只能绑定一个接入点。: Existing and future environments on the cluster will connect to this Polaris instance, and can be selected in app Polaris configurations. A cluster can be bound to only one access point.
 已绑定本接入点: Bound to this access point
 已绑定其他接入点: Bound to other access points
 保存后绑定: Bound after saving
 保存后解绑: Unbound after saving
 已绑定其他接入点的集群不能同时绑定本接入点，如需改为使用本接入点请先在「集群绑定」中更换。: Clusters bound to other access points cannot bind this one at the same time. To switch, change the access point in Cluster Binding first.
+需要先在对应接入点里解绑: Unbind it from that access point first
 '已绑定：{name}': 'Bound to: {name}'
+'已绑定「{name}」，需要先在该接入点里取消勾选': 'Bound to "{name}". Deselect it in that access point first'
 集群上的环境正被北极星配置使用，不能解除绑定: Environments on this cluster are in use by a Polaris configuration, so it cannot be unbound
+集群上的环境正被北极星配置使用，不能取消绑定。请先在应用里把这些环境从北极星配置的可用环境中移除。: Environments on this cluster are in use by a Polaris configuration, so it cannot be unbound. Remove them from the available environments of the Polaris configuration in the app first.
 空间下暂无可绑定的集群，请确认 BCS 项目中已有非共享集群。: No bindable clusters in this workspace. Make sure the BCS project has non-shared clusters.
 安装参数（由接入点自动生成）: Installation parameters (generated from the access point)
 服务端地址: Server Address
 OpenAPI 地址: OpenAPI Address
+'接入点：{name}': 'Access point: {name}'
+'OpenAPI 地址: {address}': 'OpenAPI Address: {address}'
+保存前会用新 Token 做一次连通测试。保存后平台立即改用新 Token，旧 Token 请在北极星控制台确认无调用后再停用。: A connectivity test runs with the new token before saving. The platform immediately uses the new token after saving; deactivate the old token in the Polaris console only after confirming it is no longer in use.
 已在腾讯云 TSF 关联过的集群，请先在 TSF 中解除关联，避免与 bcs-polaris-operator 重复注册实例。: For clusters already associated with Tencent Cloud TSF, disassociate them in TSF first to avoid registering instances twice with bcs-polaris-operator.
 该接入点尚未绑定集群，无需安装组件。: This access point has no bound clusters, so no component needs to be installed.
+还没有绑定集群: No Clusters Bound Yet
+在上一步绑定集群后，这里为它们安装 bcs-polaris-operator: After binding clusters in the previous step, bcs-polaris-operator will be installed on them here
 选择 Chart 版本: Select Chart Version
 无需操作: No Action Needed
 关闭侧栏不会中断安装，可在「集群绑定」中查看进度。: Closing the panel does not interrupt installation. Track progress in Cluster Binding.
@@ -2599,6 +2618,11 @@ Token 已更新: Token updated
 更换 Token 失败，请稍后重试: Failed to replace the token. Please try again later
 删除北极星接入点: Delete Polaris Access Point
 删除后不可恢复，接入点绑定的集群将无法继续使用北极星。: Deletion cannot be undone. Clusters bound to this access point will no longer be able to use Polaris.
+'确认删除接入点「{name}」？': 'Delete access point "{name}"?'
+当前没有集群绑定接入点，删除后不影响已部署的应用。: No clusters are bound to this access point. Deployed apps will not be affected.
+接入点仍绑定着集群，暂不能删除: This access point still has bound clusters and cannot be deleted
+请先编辑该接入点，在「绑定集群」里取消勾选以下集群：: Edit this access point and deselect the following clusters in Bound Clusters:
+去编辑: Edit
 该接入点仍绑定着以下集群，请先在「集群绑定」中解绑后再删除。: This access point is still bound to the following clusters. Unbind them in Cluster Binding before deleting.
 删除失败，接入点可能仍被集群或北极星配置使用: Delete failed. The access point may still be used by clusters or a Polaris configuration
 更换北极星接入点: Change Polaris Access Point
@@ -2616,6 +2640,7 @@ Token 已更新: Token updated
 '查看并处理各集群的 bcs-polaris-operator': 'View and handle bcs-polaris-operator on each cluster'
 '处理好网络或 Token 后，用已保存的地址和 Token 再连一次': 'Fix the network or token issue, then retry with the saved address and token'
 '所在集群未绑定北极星接入点，环境无法使用北极星': 'The cluster of this environment is not bound to a Polar''s access point, so the environment cannot use Polar''s'
+'未绑定北极星接入点时，该环境不能绑定北极星配置，不能安装 bcs-polaris-operator。tRPC 应用将无法正常发布。请在空间的「北极星接入点」里编辑接入点并勾选环境所在的集群。': 'Without a bound Polaris access point, this environment cannot use Polaris configurations or install bcs-polaris-operator, and tRPC applications cannot be deployed normally. Edit an access point under Polaris Access Points in space settings and select the cluster of this environment.'
 '去绑定': 'Bind Now'
 '所在集群未绑定北极星接入点，无法生成安装参数，请先在空间设置中完成绑定。': 'The cluster is not bound to a Polar''s access point, so installation parameters cannot be generated. Bind one in space settings first.'
 '集群当前连接的接入点（{current}）与绑定关系（{bound}）不一致，安装后将按绑定关系重新下发参数。': 'The access point currently connected to the cluster ({current}) differs from the binding ({bound}). Installation will re-apply parameters according to the binding.'

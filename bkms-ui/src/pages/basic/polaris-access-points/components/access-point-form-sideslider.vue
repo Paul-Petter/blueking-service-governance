@@ -79,15 +79,23 @@
         v-else
         class="flex items-center gap-[8px]"
       >
-        <span class="text-[12px] text-[#979BA5] mr-auto">
-          {{ $t('关闭侧栏不会中断安装，可在「集群绑定」中查看进度。') }}
-        </span>
+        <template v-if="installPanelRef?.hasClusters">
+          <span class="text-[12px] text-[#979BA5] mr-auto">
+            {{ $t('关闭侧栏不会中断安装，可在「集群绑定」中查看进度。') }}
+          </span>
+          <Button
+            v-if="(installPanelRef?.pendingRows.length ?? 0) > 1"
+            :loading="installPanelRef?.installing"
+            @click="installPanelRef?.installAll()"
+          >
+            {{ $t('全部安装') }}
+          </Button>
+        </template>
         <Button
-          v-if="(installPanelRef?.pendingRows.length ?? 0) > 1"
-          :loading="installPanelRef?.installing"
-          @click="installPanelRef?.installAll()"
+          v-else
+          @click="step = 'info'"
         >
-          {{ $t('全部安装') }}
+          {{ $t('上一步') }}
         </Button>
         <Button
           theme="primary"
@@ -140,10 +148,7 @@
   const installPanelRef = ref<InstanceType<typeof InstallComponentsPanel> | null>(null);
 
   const isEdit = computed(() => mode.value === 'edit');
-  const formTitle = computed(() => {
-    if (step.value === 'install') return t('安装组件');
-    return isEdit.value ? t('编辑北极星接入点') : t('新建北极星接入点');
-  });
+  const formTitle = computed(() => (isEdit.value ? t('编辑北极星接入点') : t('新建北极星接入点')));
   const curStep = computed(() => (step.value === 'info' ? 1 : 2));
   const stepOptions = computed(() => [{ title: t('填写接入信息') }, { title: t('安装组件') }]);
 

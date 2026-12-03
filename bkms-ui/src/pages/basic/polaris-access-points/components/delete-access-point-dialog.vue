@@ -9,65 +9,20 @@
  -
  - Unless required by applicable law or agreed to in writing, software distributed under
  - the License is distributed on an "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND,
- - either express or implied. See the License for the specific language governing permissions and
- - limitations under the License.
+ - either express or implied. See the License for the specific language governing permissions
+ - and limitations under the License.
  -
  - We undertake not to change the open source license (MIT license) applicable
  - to the current version of the project delivered to anyone in the future.
 -->
 
-<template>
-  <Dialog
-    v-model:is-show="visible"
-    :title="$t('删除北极星接入点')"
-    :width="560"
-    render-directive="if"
-  >
-    <div class="flex flex-col gap-[12px]">
-      <div class="text-[12px] text-[#4D4F56]">
-        {{ $t('删除后不可恢复，接入点绑定的集群将无法继续使用北极星。') }}
-      </div>
-      <Alert
-        v-if="boundClusters.length"
-        theme="warning"
-        :title="$t('该接入点仍绑定着以下集群，请先在「集群绑定」中解绑后再删除。')"
-      />
-      <div
-        v-if="boundClusters.length"
-        class="max-h-[200px] overflow-auto border border-[#DCDEE5] rounded-[2px] divide-y divide-[#F0F1F5]"
-      >
-        <div
-          v-for="cluster in boundClusters"
-          :key="cluster.clusterID"
-          class="px-[12px] py-[8px] flex items-center gap-[8px]"
-        >
-          <span class="text-[12px] text-[#313238]">{{ cluster.clusterName || cluster.clusterID }}</span>
-          <span class="text-[12px] text-[#979BA5]">{{ cluster.clusterID }}</span>
-        </div>
-      </div>
-    </div>
-    <template #footer>
-      <div class="flex justify-end gap-[8px]">
-        <Button @click="visible = false">{{ $t('取消') }}</Button>
-        <Button
-          :disabled="boundClusters.length > 0"
-          :loading="deleting"
-          theme="danger"
-          @click="handleDelete"
-        >
-          {{ $t('删除') }}
-        </Button>
-      </div>
-    </template>
-  </Dialog>
-</template>
-
 <script setup lang="ts">
-  import { computed, ref, watch } from 'vue';
+  import { computed, h, ref, watch } from 'vue';
 
-  import { Alert, Button, Dialog, Message } from 'bkui-vue';
+  import { InfoBox, Message } from 'bkui-vue';
   import { useI18n } from 'vue-i18n';
   import { PolarisAccessPointsService } from '~/api/modules/v1';
+  import SvgIcon from '~/components/svg-icon.vue';
   import { usePolarisAccessPointStore } from '~/stores/polaris-access-point';
   import { useSpaceStore } from '~/stores/space';
 
@@ -82,9 +37,10 @@
 
   const emit = defineEmits<{
     deleted: [];
+    edit: [accessPoint: AccessPointOutput];
   }>();
 
-  // 显隐由父级双向绑定，打开时加载绑定集群用于阻断删除
+  // 显隐由父级双向绑定，打开时加载绑定集群决定弹窗形态
   const visible = defineModel<boolean>('isShow', { default: false });
 
   const { t } = useI18n();
@@ -110,10 +66,17 @@
     } catch (err) {
       console.error('加载集群列表失败:', err);
     }
+    if (!visible.value) return;
+    if (boundClusters.value.length) showBoundInfoBox();
+    else showDeleteInfoBox();
   });
 
+  function close() {
+    visible.value = false;
+  }
+
   async function handleDelete() {
-    if (!current.value?.id || boundClusters.value.length) return;
+    if (!current.value?.id || boundClusters.value.length || deleting.value) return;
     deleting.value = true;
     try {
       await PolarisAccessPointsService.deletePolarisAccessPoint(
@@ -122,7 +85,7 @@
       );
       await polarisStore.refresh();
       Message({ message: t('删除成功'), theme: 'success' });
-      visible.value = false;
+      close();
       emit('deleted');
     } catch (err) {
       console.error('删除接入点失败:', err);
@@ -131,4 +94,93 @@
       deleting.value = false;
     }
   }
+
+  function renderWarningTitle(title: string) {
+    return h('div', { class: 'polaris-delete-warning-title' }, [
+      h(SvgIcon, {
+        class: 'polaris-delete-warning-svg',
+        height: 42,
+        icon: 'bkms-icon-tishi',
+        width: 42,
+      }),
+      h('div', { class: 'polaris-delete-warning-title-text' }, title),
+    ]);
+  }
+
+  /** 仍绑定集群：阻断弹窗，引导去编辑解绑 */
+  function showBoundInfoBox() {
+    InfoBox({
+      width: 520,
+      extCls: 'polaris-delete-block-infobox',
+      title: renderWarningTitle(t('接入点仍绑定着集群，暂不能删除')),
+      content: h('div', { class: 'text-[14px] leading-[22px] text-[#4D4F56]' }, [
+        h('div', { class: 'mb-[12px]' }, t('请先编辑该接入点，在「绑定集群」里取消勾选以下集群：')),
+        h(
+          'div',
+          { class: 'border border-[#DCDEE5] rounded-[2px] divide-y divide-[#F0F1F5]' },
+          boundClusters.value.map((cluster, index) =>
+            h(
+              'div',
+              {
+                key: cluster.clusterID,
+                class: ['flex items-center px-[12px] py-[8px] text-[12px]', index % 2 === 1 ? 'bg-[#FAFBFD]' : ''],
+              },
+              `${cluster.clusterID} ${cluster.clusterName || ''}`,
+            ),
+          ),
+        ),
+      ]),
+      headerAlign: 'center',
+      contentAlign: 'left',
+      footerAlign: 'center',
+      confirmText: t('去编辑'),
+      cancelText: t('取消'),
+      onConfirm: () => {
+        close();
+        if (current.value) emit('edit', current.value);
+      },
+      onCancel: close,
+      onClose: close,
+    });
+  }
+
+  /** 无绑定集群：居中确认弹窗 */
+  function showDeleteInfoBox() {
+    InfoBox({
+      width: 520,
+      title: t('确认删除接入点「{name}」？', { name: current.value?.name || '' }),
+      content: t('当前没有集群绑定接入点，删除后不影响已部署的应用。'),
+      headerAlign: 'center',
+      contentAlign: 'center',
+      footerAlign: 'center',
+      confirmButtonTheme: 'danger',
+      confirmText: t('删除'),
+      cancelText: t('取消'),
+      onConfirm: () => handleDelete(),
+      onCancel: close,
+      onClose: close,
+    });
+  }
 </script>
+
+<style lang="postcss">
+  .polaris-delete-block-infobox {
+    .bk-infobox-title {
+      margin-top: 0;
+    }
+
+    .polaris-delete-warning-title {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+
+    .polaris-delete-warning-svg {
+      color: #f5a623;
+    }
+
+    .polaris-delete-warning-title-text {
+      margin-top: 16px;
+    }
+  }
+</style>

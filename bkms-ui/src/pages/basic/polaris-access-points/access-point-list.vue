@@ -260,6 +260,7 @@
       v-model:is-show="deleteVisible"
       :access-point="deleteTarget"
       @deleted="loadData"
+      @edit="openEdit"
     />
   </div>
 </template>
